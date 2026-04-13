@@ -1,13 +1,19 @@
-const CACHE="qr-colegio-v1";
+const CACHE="qr-colegio-v2";
+
 self.addEventListener("install",e=>{
- e.waitUntil(caches.open(CACHE).then(c=>c.addAll([
-  "./",
-  "./index.html",
-  "./manifest.json",
-  "./icono-192.png",
-  "./icono-512.png"
- ])));
+ e.waitUntil(
+  caches.open(CACHE).then(c=>{
+   return c.addAll([
+    "./",
+    "./index.html",
+    "./manifest.json"
+   ]);
+  })
+ );
 });
+
 self.addEventListener("fetch",e=>{
- e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)));
+ e.respondWith(
+  caches.match(e.request).then(r=>r||fetch(e.request))
+ );
 });
