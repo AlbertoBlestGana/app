@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Registro QR Colegio</title>
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b3c49">
+
+<script src="https://unpkg.com/html5-qrcode"></script>
+
+<style>
+body{margin:0;background:#111;color:white;font-family:Arial;text-align:center}
+header{background:#0b3c49;padding:12px;cursor:pointer}
+#reader{width:100%}
+.info{margin:10px;font-size:18px}
+.hidden{display:none}
+table{width:100%;background:white;color:black;border-collapse:collapse}
+td,th{border:1px solid #ccc;padding:6px}
+button{padding:10px;margin:5px}
+input{padding:10px;margin:5px;width:90%}
+</style>
+</head>
+
+<body>
+
+<header id="titulo"><h2>Escaneo QR Colegio</h2></header>
+
+<div id="inicio">
+<h3>Ingreso</h3>
+<input id="nombre" placeholder="Nombre">
+<input id="apellido" placeholder="Apellido">
+<button onclick="iniciar()">Iniciar</button>
+</div>
+
+<div id="app" style="display:none">
+<div class="info" id="estado">Escanea EQUIPO</div>
+<div class="info" id="equipoTxt"></div>
+<div class="info" id="cursoTxt"></div>
+<div id="reader"></div>
+</div>
+
+<!-- HISTORIAL -->
+<div id="historial" class="hidden">
+<h3>Historial</h3>
+<button onclick="exportar()">Exportar Excel</button>
+<button onclick="borrar()">Borrar todo</button>
+
+<table>
+<thead>
+<tr>
+<th>Nombre</th><th>Equipo</th><th>Curso</th><th>Fecha</th>
+</tr>
+</thead>
+<tbody id="tabla"></tbody>
+</table>
+
+<button onclick="cerrarHistorial()">Cerrar</button>
+</div>
+
+<script>
+let usuario="", equipo="", curso="";
+let estado="equipo";
+let ultimoScan=0;
+let ultimoValor="";
+
+let registros = JSON.parse(localStorage.getItem("registros")) || [];
+
+function iniciar(){
+ const n=document.getElementById("nombre").value;
+ const a=document.getElementById("apellido").value;
+ if(!n||!a){alert("Completa nombre");return;}
+ usuario=n+" "+a;
+ document.getElementById("inicio").style.display="none";
+ document.getElementById("app").style.display="block";
+ startScanner();
+}
+
+function beep(){
+ new Audio("https://actions.google.com/sounds/v1/beeps/beep_short.ogg").play();
+ if(navigator.vibrate) navigator.vibrate(80);
+}
+
+function guardar(){
+ const fecha=new Date().toLocaleString();
+ registros.push({usuario,equipo,curso,fecha});
+ localStorage.setItem("registros", JSON.stringify(registros));
+ equipo=""; curso="";
+ document.getElementById("equipoTxt").innerText="";
+ document.getElementById("cursoTxt").innerText="";
+ estado="equipo";
+ estadoUI();
+}
+
+function estadoUI(){
+ document.getElementById("estado").innerText = estado==="equipo" ? "Escanea EQUIPO" : "Escanea CURSO";
+}
+
+function startScanner(){
+ const qr=new Html5Qrcode("reader");
+ qr.start(
+  { facingMode:"environment" },
+  { fps:10, qrbox:250 },
+  text=>{
+    const ahora=Date.now();
+    if(ahora-ultimoScan<1500) return;
+    if(!text || text.length<3) return;
+    if(text===ultimoValor) return;
+
+    ultimoScan=ahora;
+    ultimoValor=text;
+
+    beep();
+
+    if(estado==="equipo"){
+      equipo=text;
+      document.getElementById("equipoTxt").innerText="Equipo: "+equipo;
+      estado="curso";
+      estadoUI();
+    }else{
+      curso=text;
+      document.getElementById("cursoTxt").innerText="Curso: "+curso;
+      guardar();
+    }
+  }
+ );
+}
+
+function render(){
+ const tabla=document.getElementById("tabla");
+ tabla.innerHTML="";
+ registros.forEach(r=>{
+  tabla.innerHTML+=`
+  <tr>
+  <td>${r.usuario}</td>
+  <td>${r.equipo}</td>
+  <td>${r.curso}</td>
+  <td>${r.fecha}</td>
+  </tr>`;
+ });
+}
+
+function exportar(){
+ let csv="Nombre,Equipo,Curso,Fecha\n";
+ registros.forEach(r=>{
+  csv+=`${r.usuario},${r.equipo},${r.curso},${r.fecha}\n`;
+ });
+ const blob=new Blob([csv],{type:'text/csv'});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;
+ a.download="registros.csv";
+ a.click();
+}
+
+function borrar(){
+ if(confirm("¿Eliminar todo?")){
+  registros=[];
+  localStorage.removeItem("registros");
+  render();
+ }
+}
+
+function abrirHistorial(){
+ document.getElementById("historial").classList.remove("hidden");
+ render();
+}
+
+function cerrarHistorial(){
+ document.getElementById("historial").classList.add("hidden");
+}
+
+let t;
+const titulo=document.getElementById("titulo");
+titulo.addEventListener("mousedown",()=>{t=setTimeout(abrirHistorial,3000);});
+titulo.addEventListener("mouseup",()=>clearTimeout(t));
+
+// PWA
+if("serviceWorker" in navigator){
+ navigator.serviceWorker.register("service-worker.js");
+}
+</script>
+
+</body>
+</html>
