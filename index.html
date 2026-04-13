@@ -41,7 +41,6 @@ input{padding:10px;margin:5px;width:90%}
 <div id="reader"></div>
 </div>
 
-<!-- HISTORIAL -->
 <div id="historial" class="hidden">
 <h3>Historial</h3>
 <button onclick="exportar()">Exportar Excel</button>
@@ -63,7 +62,6 @@ input{padding:10px;margin:5px;width:90%}
 let usuario="", equipo="", curso="";
 let estado="equipo";
 let ultimoScan=0;
-let ultimoValor="";
 
 let registros = JSON.parse(localStorage.getItem("registros")) || [];
 
@@ -86,9 +84,11 @@ function guardar(){
  const fecha=new Date().toLocaleString();
  registros.push({usuario,equipo,curso,fecha});
  localStorage.setItem("registros", JSON.stringify(registros));
+
  equipo=""; curso="";
  document.getElementById("equipoTxt").innerText="";
  document.getElementById("cursoTxt").innerText="";
+
  estado="equipo";
  estadoUI();
 }
@@ -99,29 +99,36 @@ function estadoUI(){
 
 function startScanner(){
  const qr=new Html5Qrcode("reader");
+
  qr.start(
   { facingMode:"environment" },
   { fps:10, qrbox:250 },
   text=>{
     const ahora=Date.now();
-    if(ahora-ultimoScan<1500) return;
+
+    // 🔒 filtro solo para equipo
+    if(estado==="equipo" && ahora-ultimoScan<1200) return;
     if(!text || text.length<3) return;
-    if(text===ultimoValor) return;
 
     ultimoScan=ahora;
-    ultimoValor=text;
 
     beep();
 
     if(estado==="equipo"){
       equipo=text;
       document.getElementById("equipoTxt").innerText="Equipo: "+equipo;
+
       estado="curso";
       estadoUI();
-    }else{
+
+      ultimoScan=0; // permite escaneo inmediato del curso
+
+    } else {
       curso=text;
       document.getElementById("cursoTxt").innerText="Curso: "+curso;
+
       guardar();
+      ultimoScan=0;
     }
   }
  );
@@ -146,8 +153,10 @@ function exportar(){
  registros.forEach(r=>{
   csv+=`${r.usuario},${r.equipo},${r.curso},${r.fecha}\n`;
  });
+
  const blob=new Blob([csv],{type:'text/csv'});
  const url=URL.createObjectURL(blob);
+
  const a=document.createElement("a");
  a.href=url;
  a.download="registros.csv";
@@ -171,6 +180,7 @@ function cerrarHistorial(){
  document.getElementById("historial").classList.add("hidden");
 }
 
+// mantener presionado para historial
 let t;
 const titulo=document.getElementById("titulo");
 titulo.addEventListener("mousedown",()=>{t=setTimeout(abrirHistorial,3000);});
